@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Live Chat App</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js"></script>
+</head>
+
+<body>
+    <div class="chat-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <h2>Online Users</h2>
+            <p id="userCount">0</p>
+        </div>
+
+        <!-- Chat Box -->
+        <div class="chat-box">
+            <div id="messages"></div>
+
+            <div class="input-area">
+                <input id="messageInput" type="text" placeholder="Type your message..." />
+                <button onclick="sendMessage()">Send</button>
+            </div>
+        </div>
+    </div>
+
+
+
+    <script>
+        const socket = io();
+
+        // 🟢 Username localStorage me save karenge
+        let username = localStorage.getItem("chat_username");
+        if (!username || username.trim() === "") {
+            username = prompt("Enter your username:");
+            if (username && username.trim() !== "") {
+                localStorage.setItem("chat_username", username.trim());
+                username = username.trim();
+            } else {
+                username = "Guest"; // agar blank rahe to default Guest
+                localStorage.setItem("chat_username", username);
+            }
+        }
+
+        // 🟢 Unique UID generate (sirf ek baar banega, hamesha same use hoga)
+        let uid = localStorage.getItem("chat_uid");
+        if (!uid) {
+            uid = Math.random().toString(36).substr(2, 9) + Date.now(); // random+timestamp
+            localStorage.setItem("chat_uid", uid);
+        }
+
+        // 🔵 connect hone ke baad hi join bhejna
+        socket.on("connect", () => {
+            socket.emit("join", { user: username, uid: uid });
+        });
+
+        function addMessage(msg) {
+            const messages = document.getElementById("messages");
+            const div = document.createElement("div");
+
+            if (msg.user === "System") {
+                div.className = "system-message";
+                div.innerText = `[${msg.time}] ${msg.text}`;
+            } else {
+                div.className = "message";
+                div.innerHTML = `<strong>${msg.user}</strong> [${msg.time}]: ${msg.text}`;
+            }
+
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        // 🔵 server se messages receive
+        socket.on("message", (msg) => {
+            addMessage(msg);
+        });
+
+        // 🟢 chat history load
+        socket.on("chat_history", (msgs) => {
+            const messagesBox = document.getElementById("messages");
+            messagesBox.innerHTML = "";
+            msgs.forEach(m => addMessage(m));
+        });
+
+        // 🟣 online users update
+        socket.on("user_count", (count) => {
+            document.getElementById("userCount").innerText = count;
+        });
+
+        // 🟡 message bhejna
+        function sendMessage() {
+            const input = document.getElementById("messageInput");
+            const text = input.value.trim();
+            if (text !== "") {
+                socket.send({ user: username, text: text });
+                input.value = "";
+            }
+        }
+
+        document.getElementById("messageInput")
+            .addEventListener("keypress", function (e) {
+                if (e.key === "Enter") {
+                    sendMessage();
+                }
+            });
+    </script>
+
+    
+</body>
+
+</html>
